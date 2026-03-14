@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Telden — Haber Paneli</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Mono:wght@300;400;500&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0a0a0f; --surface: #111118; --surface2: #1a1a24;
+    --border: rgba(255,255,255,0.07); --border2: rgba(255,255,255,0.12);
+    --text: #f0f0f5; --muted: #6b6b80; --accent: #e8ff57;
+    --accent2: #57d9ff; --red: #ff5757; --green: #57ff9a; --orange: #ffaa57;
+  }
+  body { background: var(--bg); color: var(--text); font-family: 'DM Sans', sans-serif; min-height: 100vh; }
+  header {
+    position: sticky; top: 0; z-index: 100;
+    background: rgba(10,10,15,0.95); backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--border);
+    padding: 0 2rem; height: 60px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .logo { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 1.25rem; display: flex; align-items: center; gap: 8px; }
+  .logo-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); animation: pulse 2s ease-in-out infinite; }
+  @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.5;transform:scale(0.8)} }
+  .header-right { display: flex; align-items: center; gap: 10px; }
+  .stat-pill { font-family: 'DM Mono', monospace; font-size: 0.72rem; color: var(--muted); background: var(--surface); border: 1px solid var(--border); padding: 5px 12px; border-radius: 20px; }
+  .stat-pill span { color: var(--text); font-weight: 500; }
+  .btn { padding: 8px 18px; border-radius: 6px; font-family: 'Syne', sans-serif; font-weight: 700; font-size: 0.8rem; cursor: pointer; border: none; transition: all 0.2s; display: flex; align-items: center; gap: 6px; }
+  .btn-primary { background: var(--accent); color: #0a0a0f; }
+  .btn-primary:hover { background: #d4eb4a; transform: translateY(-1px); }
+  .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+  .btn-secondary { background: var(--surface); color: var(--text); border: 1px solid var(--border); font-family: 'DM Sans', sans-serif; }
+  .btn-secondary:hover { border-color: var(--border2); }
+  .container { max-width: 1400px; margin: 0 auto; padding: 2rem; display: grid; grid-template-columns: 260px 1fr; gap: 2rem; }
+  .sidebar { position: sticky; top: 80px; height: fit-content; display: flex; flex-direction: column; gap: 1rem; }
+  .sidebar-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 1.25rem; }
+  .sidebar-title { font-family: 'DM Mono', monospace; font-size: 0.65rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); margin-bottom: 1rem; }
+  .filter-btn { width: 100%; background: transparent; border: 1px solid var(--border); color: var(--muted); padding: 7px 12px; border-radius: 8px; font-family: 'DM Sans', sans-serif; font-size: 0.83rem; cursor: pointer; text-align: left; margin-bottom: 4px; transition: all 0.15s; display: flex; align-items: center; justify-content: space-between; }
+  .filter-btn:hover { border-color: var(--border2); color: var(--text); }
+  .filter-btn.active { border-color: var(--accent); color: var(--accent); background: rgba(232,255,87,0.05); }
+  .filter-count { font-family: 'DM Mono', monospace; font-size: 0.7rem; background: var(--surface2); padding: 2px 7px; border-radius: 20px; }
+  .api-input { width: 100%; background: var(--surface2); border: 1px solid var(--border); color: var(--text); padding: 8px 10px; border-radius: 6px; font-family: 'DM Mono', monospace; font-size: 0.72rem; outline: none; margin-bottom: 8px; }
+  .api-input:focus { border-color: var(--accent); }
+  .api-input::placeholder { color: var(--muted); }
+  .input-label { font-size: 0.72rem; color: var(--muted); margin-bottom: 4px; }
+  .status-row { font-size: 0.72rem; margin-top: 6px; display: flex; align-items: center; gap: 5px; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; }
+  .dot-ok { background: var(--green); }
+  .dot-warn { background: var(--orange); }
+  .dot-err { background: var(--red); }
+  .feed-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.25rem; }
+  .feed-title { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 1rem; }
+  .sort-bar { display: flex; gap: 6px; }
+  .sort-btn { background: var(--surface); border: 1px solid var(--border); color: var(--muted); padding: 6px 14px; border-radius: 6px; font-size: 0.78rem; cursor: pointer; transition: all 0.15s; font-family: 'DM Sans', sans-serif; }
+  .sort-btn.active { border-color: var(--border2); color: var(--text); }
+  .progress-bar { height: 3px; background: var(--border); border-radius: 2px; margin-bottom: 1rem; overflow: hidden; display: none; }
+  .progress-bar.active { display: block; }
+  .progress-fill { height: 100%; background: var(--accent); border-radius: 2px; transition: width 0.4s; }
+  .news-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 1.25rem; margin-bottom: 10px; transition: border-color 0.2s; animation: slideIn 0.3s ease forwards; opacity: 0; transform: translateY(8px); }
+  @keyframes slideIn { to { opacity: 1; transform: translateY(0); } }
+  .news-card:hover { border-color: var(--border2); }
+  .news-card.published { border-left: 3px solid var(--green); }
+  .news-card.rejected { opacity: 0.35; }
+  .card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; margin-bottom: 0.75rem; }
+  .card-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+  .cat-badge { font-family: 'DM Mono', monospace; font-size: 0.65rem; letter-spacing: 0.08em; text-transform: uppercase; padding: 3px 8px; border-radius: 4px; font-weight: 500; }
+  .cat-spor { background: rgba(87,217,255,0.12); color: var(--accent2); }
+  .cat-teknoloji { background: rgba(232,255,87,0.12); color: var(--accent); }
+  .cat-turkiye { background: rgba(87,255,154,0.12); color: var(--green); }
+  .cat-global { background: rgba(255,170,87,0.12); color: var(--orange); }
+  .cat-ekonomi { background: rgba(255,87,87,0.12); color: var(--red); }
+  .cat-bilim { background: rgba(200,87,255,0.12); color: #c857ff; }
+  .cat-genel { background: rgba(107,107,128,0.12); color: var(--muted); }
+  .source-tag { font-size: 0.72rem; color: var(--muted); font-family: 'DM Mono', monospace; }
+  .time-tag { font-size: 0.7rem; color: var(--muted); font-family: 'DM Mono', monospace; }
+  .score-ring { width: 44px; height: 44px; position: relative; flex-shrink: 0; }
+  .score-ring svg { transform: rotate(-90deg); }
+  .score-num { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-family: 'Syne', sans-serif; font-weight: 800; font-size: 0.85rem; }
+  .card-title { font-family: 'Syne', sans-serif; font-weight: 600; font-size: 0.98rem; line-height: 1.4; margin-bottom: 0.5rem; }
+  .tweet-preview { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; font-size: 0.85rem; line-height: 1.5; color: var(--text); margin-bottom: 0.75rem; position: relative; white-space: pre-wrap; }
+  .tweet-label { position: absolute; top: -9px; left: 10px; background: var(--surface); padding: 0 6px; font-family: 'DM Mono', monospace; font-size: 0.6rem; color: var(--muted); letter-spacing: 0.1em; text-transform: uppercase; }
+  .tweet-char { font-family: 'DM Mono', monospace; font-size: 0.65rem; color: var(--muted); text-align: right; margin-top: 4px; }
+  .card-actions { display: flex; align-items: center; gap: 8px; }
+  .action-btn { padding: 7px 16px; border-radius: 6px; font-size: 0.8rem; font-weight: 500; cursor: pointer; border: none; font-family: 'DM Sans', sans-serif; transition: all 0.15s; }
+  .btn-publish { background: var(--green); color: #0a0a0f; }
+  .btn-publish:hover { background: #4ae886; transform: translateY(-1px); }
+  .btn-edit-action { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+  .btn-edit-action:hover { border-color: var(--border2); }
+  .btn-reject-action { background: transparent; color: var(--muted); border: 1px solid var(--border); }
+  .btn-reject-action:hover { color: var(--red); border-color: var(--red); }
+  .source-link { margin-left: auto; font-size: 0.75rem; color: var(--muted); text-decoration: none; font-family: 'DM Mono', monospace; transition: color 0.15s; }
+  .source-link:hover { color: var(--accent); }
+  .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.8); z-index: 1000; align-items: center; justify-content: center; backdrop-filter: blur(4px); }
+  .modal-overlay.open { display: flex; }
+  .modal { background: var(--surface); border: 1px solid var(--border2); border-radius: 16px; padding: 1.75rem; width: 560px; max-width: 90vw; }
+  .modal-title { font-family: 'Syne', sans-serif; font-weight: 700; margin-bottom: 1rem; display: flex; align-items: center; justify-content: space-between; }
+  .modal-close { background: none; border: none; color: var(--muted); font-size: 1.25rem; cursor: pointer; }
+  .modal textarea { width: 100%; background: var(--bg); border: 1px solid var(--border); color: var(--text); padding: 12px; border-radius: 8px; font-family: 'DM Sans', sans-serif; font-size: 0.9rem; resize: vertical; min-height: 120px; outline: none; line-height: 1.6; }
+  .modal textarea:focus { border-color: var(--accent); }
+  .modal-actions { display: flex; gap: 8px; margin-top: 1rem; justify-content: flex-end; }
+  .loading-bar { display: none; position: fixed; top: 60px; left: 0; right: 0; height: 2px; z-index: 99; }
+  .loading-bar.active { display: block; }
+  .loading-bar::after { content: ''; display: block; height: 100%; background: var(--accent); animation: loading 1.5s ease-in-out infinite; }
+  @keyframes loading { 0%{width:0;margin-left:0} 50%{width:60%;margin-left:20%} 100%{width:0;margin-left:100%} }
+  .empty-state { text-align: center; padding: 4rem 2rem; color: var(--muted); }
+  .empty-state .big { font-size: 3rem; margin-bottom: 1rem; }
+  .empty-state p { font-size: 0.9rem; line-height: 1.8; }
+  .toast { position: fixed; bottom: 2rem; right: 2rem; background: var(--surface2); border: 1px solid var(--border2); border-radius: 10px; padding: 12px 18px; font-size: 0.85rem; z-index: 9999; transform: translateY(100px); opacity: 0; transition: all 0.3s; max-width: 320px; }
+  .toast.show { transform: translateY(0); opacity: 1; }
+  .toast.success { border-color: var(--green); }
+  .toast.error { border-color: var(--red); }
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+</style>
+</head>
+<body>
+
+<div class="loading-bar" id="loadingBar"></div>
+
+<header>
+  <div class="logo"><div class="logo-dot"></div>TELDEN</div>
+  <div class="header-right">
+    <div class="stat-pill">Bekleyen <span id="statPending">0</span></div>
+    <div class="stat-pill">Yayınlanan <span id="statPublished">0</span></div>
+    <div class="stat-pill">Toplam <span id="statTotal">0</span></div>
+    <button class="btn btn-secondary" onclick="loadFromSupabase()">🔄 Yenile</button>
+    <button class="btn btn-primary" id="fetchBtn" onclick="fetchAndScore()">
+      <span id="fetchIcon">⚡</span>
+      <span id="fetchText">Haberleri Çek</span>
+    </button>
+  </div>
+</header>
+
+<div class="container">
+  <aside class="sidebar">
+    <div class="sidebar-card">
+      <div class="sidebar-title">Ayarlar</div>
+      <div class="input-label">Anthropic API Key</div>
+      <input class="api-input" type="password" id="apiKey" placeholder="sk-ant-..." oninput="saveSettings()">
+      <div class="input-label">n8n Webhook URL</div>
+      <input class="api-input" type="text" id="webhookUrl" placeholder="https://...webhook-test/..." oninput="saveSettings()">
+      <div id="connStatus" class="status-row">
+        <div class="dot dot-warn"></div>
+        <span style="color:var(--muted)">Ayarlar girilmedi</span>
+      </div>
+    </div>
+
+    <div class="sidebar-card">
+      <div class="sidebar-title">Kategori</div>
+      <button class="filter-btn active" onclick="filterCat('all',this)">Tümü <span class="filter-count" id="cnt-all">0</span></button>
+      <button class="filter-btn" onclick="filterCat('turkiye',this)">Türkiye <span class="filter-count" id="cnt-turkiye">0</span></button>
+      <button class="filter-btn" onclick="filterCat('spor',this)">Spor <span class="filter-count" id="cnt-spor">0</span></button>
+      <button class="filter-btn" onclick="filterCat('teknoloji',this)">Teknoloji <span class="filter-count" id="cnt-teknoloji">0</span></button>
+      <button class="filter-btn" onclick="filterCat('global',this)">Global <span class="filter-count" id="cnt-global">0</span></button>
+      <button class="filter-btn" onclick="filterCat('ekonomi',this)">Ekonomi <span class="filter-count" id="cnt-ekonomi">0</span></button>
+      <button class="filter-btn" onclick="filterCat('bilim',this)">Bilim <span class="filter-count" id="cnt-bilim">0</span></button>
+    </div>
+
+    <div class="sidebar-card">
+      <div class="sidebar-title">Durum</div>
+      <button class="filter-btn" onclick="filterStatus('pending',this)">⏳ Bekleyen <span class="filter-count" id="cnt-pending">0</span></button>
+      <button class="filter-btn" onclick="filterStatus('published',this)">✓ Yayınlanan <span class="filter-count" id="cnt-published">0</span></button>
+      <button class="filter-btn" onclick="filterStatus('rejected',this)">✕ Reddedilen <span class="filter-count" id="cnt-rejected">0</span></button>
+    </div>
+  </aside>
+
+  <main>
+    <div class="feed-header">
+      <div class="feed-title">Haber Akışı</div>
+      <div class="sort-bar">
+        <button class="sort-btn active" onclick="sortBy('score',this)">Puana Göre</button>
+        <button class="sort-btn" onclick="sortBy('time',this)">Zamana Göre</button>
+      </div>
+    </div>
+    <div class="progress-bar" id="progressBar"><div class="progress-fill" id="progressFill" style="width:0%"></div></div>
+    <div id="newsFeed">
+      <div class="empty-state">
+        <div class="big">📡</div>
+        <p>Sol taraftan <strong>API key</strong> ve <strong>n8n webhook URL</strong>'ini gir.<br>Sonra <strong>Haberleri Çek</strong> butonuna bas.</p>
+      </div>
+    </div>
+  </main>
+</div>
+
+<div class="modal-overlay" id="editModal">
+  <div class="modal">
+    <div class="modal-title">Tweet Düzenle <button class="modal-close" onclick="closeModal()">✕</button></div>
+    <textarea id="editTextarea" oninput="updateCharCount()"></textarea>
+    <div class="tweet-char"><span id="charCount">0</span>/280</div>
+    <div class="modal-actions">
+      <button class="action-btn btn-reject-action" onclick="closeModal()">İptal</button>
+      <button class="action-btn btn-publish" onclick="saveEdit()">Kaydet & Yayınla</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ── CONFIG ─────────────────────────────────────────────
+const SUPABASE_URL = 'https://rmglhrpjrmfnhshnhvda.supabase.co';
+const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJtZ2xocnBqcm1mbmhzaG5odmRhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzM1MDEzMjIsImV4cCI6MjA4OTA3NzMyMn0.LYHanQ-sVPDh5aZB6ry8L8Oj3MD14N-nH6WDmSlFRac';
+
+// ── STATE ──────────────────────────────────────────────
+let news = [];
+let currentFilter = 'all';
+let currentStatusFilter = null;
+let currentSort = 'score';
+let editingId = null;
+
+// ── SUPABASE HELPERS ───────────────────────────────────
+async function sbFetch(path, options = {}) {
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
+    ...options,
+    headers: {
+      'apikey': SUPABASE_KEY,
+      'Authorization': `Bearer ${SUPABASE_KEY}`,
+      'Content-Type': 'application/json',
+      'Prefer': 'return=representation',
+      ...options.headers
+    }
+  });
+  if (!res.ok) throw new Error(`Supabase hata: ${res.status}`);
+  return res.json();
+}
+
+async function sbInsert(table, data) {
+  return sbFetch(table, { method: 'POST', body: JSON.stringify(data) });
+}
+
+async function sbUpdate(table, id, data) {
+  return sbFetch(`${table}?id=eq.${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify(data),
+    headers: { 'Prefer': 'return=representation' }
+  });
+}
+
+async function sbSelect(table, query = '') {
+  return sbFetch(`${table}${query}`);
+}
+
+// ── INIT ───────────────────────────────────────────────
+window.onload = () => {
+  const savedKey = localStorage.getItem('telden_api_key');
+  const savedWebhook = localStorage.getItem('telden_webhook');
+  if (savedKey) document.getElementById('apiKey').value = savedKey;
+  if (savedWebhook) document.getElementById('webhookUrl').value = savedWebhook;
+  updateConnStatus();
+  loadFromSupabase();
+};
+
+function saveSettings() {
+  localStorage.setItem('telden_api_key', document.getElementById('apiKey').value);
+  localStorage.setItem('telden_webhook', document.getElementById('webhookUrl').value);
+  updateConnStatus();
+}
+
+function updateConnStatus() {
+  const key = document.getElementById('apiKey').value;
+  const wh = document.getElementById('webhookUrl').value;
+  const el = document.getElementById('connStatus');
+  if (key && wh) {
+    el.innerHTML = '<div class="dot dot-ok"></div><span style="color:var(--green)">Hazır</span>';
+  } else if (key || wh) {
+    el.innerHTML = '<div class="dot dot-warn"></div><span style="color:var(--orange)">Eksik ayar var</span>';
+  } else {
+    el.innerHTML = '<div class="dot dot-err"></div><span style="color:var(--muted)">Ayarlar girilmedi</span>';
+  }
+}
+
+// ── LOAD FROM SUPABASE ─────────────────────────────────
+async function loadFromSupabase() {
+  try {
+    const data = await sbSelect('haberler', '?order=skor.desc,fetched_at.desc&limit=200');
+    news = data.map(r => ({
+      id: r.id, title: r.title, url: r.url, source: r.source,
+      cat: r.cat, skor: r.skor, tweet: r.tweet,
+      status: r.status, fetchedAt: r.fetched_at
+    }));
+    renderNews();
+    updateStats();
+  } catch(e) {
+    showToast('Supabase bağlantı hatası: ' + e.message, 'error');
+  }
+}
+
+// ── FETCH & SCORE ──────────────────────────────────────
+async function fetchAndScore() {
+  const apiKey = document.getElementById('apiKey').value.trim();
+  const webhookUrl = document.getElementById('webhookUrl').value.trim();
+  if (!apiKey) { showToast('Anthropic API key girilmedi', 'error'); return; }
+  if (!webhookUrl) { showToast('n8n webhook URL girilmedi', 'error'); return; }
+
+  setLoading(true);
+  document.getElementById('loadingBar').classList.add('active');
+
+  try {
+    // 1. n8n'den haberleri çek
+    showToast('n8n\'den haberler çekiliyor...', '');
+    let rawNews = [];
+
+    try {
+      const r = await fetch(webhookUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ trigger: 'manual', ts: Date.now() })
+      });
+      const data = await r.json();
+      rawNews = Array.isArray(data) ? data : [data];
+    } catch(e) {
+      showToast('n8n bağlantısı kurulamadı, demo veri kullanılıyor', '');
+      rawNews = getDemoNews();
+    }
+
+    showToast(`${rawNews.length} haber geldi, Claude ile puanlanıyor...`, '');
+
+    // 2. Claude ile puan ver ve Supabase'e kaydet
+    await scoreAndSave(rawNews, apiKey);
+
+    // 3. Supabase'den taze veri çek
+    await loadFromSupabase();
+
+  } catch(err) {
+    showToast('Hata: ' + err.message, 'error');
+  } finally {
+    setLoading(false);
+    document.getElementById('loadingBar').classList.remove('active');
+  }
+}
+
+async function scoreAndSave(rawNews, apiKey) {
+  const progressBar = document.getElementById('progressBar');
+  const progressFill = document.getElementById('progressFill');
+  progressBar.classList.add('active');
+  progressFill.style.width = '0%';
+
+  const chunkSize = 10;
+  const chunks = [];
+  for (let i = 0; i < rawNews.length; i += chunkSize) {
+    chunks.push(rawNews.slice(i, i + chunkSize));
+  }
+
+  let processed = 0;
+  let added = 0;
+
+  for (const chunk of chunks) {
+    const haberListesi = chunk.map((item, idx) => {
+      const n = item.json || item;
+      return `${idx + 1}. ${(n.title || n.baslik || 'Başlıksız').substring(0, 150)} [${n.cat || 'genel'}]`;
+    }).join('\n');
+
+    const prompt = `Haberleri değerlendir. Sadece JSON array döndür, başka hiçbir şey yazma:
+[{"id":1,"skor":8,"kategori":"turkiye","tweet":"emoji + net bilgi max 250 karakter"}]
+Puanlama: 9-10 kırılma haberi, 7-8 önemli, 5-6 ilgi çekici, 1-4 düşük.
+Tweet Türkçe, emoji ile başlasın, clickbait olmasın.
+Kategoriler: turkiye, spor, teknoloji, global, ekonomi, bilim
+Haberler:\n${haberListesi}`;
+
+    try {
+      const res = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: {
+          'x-api-key': apiKey,
+          'anthropic-version': '2023-06-01',
+          'content-type': 'application/json'
+        },
+        body: JSON.stringify({
+          model: 'claude-haiku-4-5-20251001',
+          max_tokens: 1000,
+          messages: [{ role: 'user', content: prompt }]
+        })
+      });
+
+      const data = await res.json();
+      const text = data.content?.[0]?.text || '[]';
+      const clean = text.replace(/```json|```/g, '').trim();
+      const scored = JSON.parse(clean);
+
+      for (const s of scored) {
+        const original = chunk[s.id - 1];
+        if (!original) continue;
+        const n = original.json || original;
+        const title = n.title || n.baslik || '';
+        if (!title) continue;
+
+        // Duplicate kontrolü
+        const exists = news.some(existing => existing.title === title);
+        if (exists) continue;
+
+        try {
+          await sbInsert('haberler', {
+            title: title.substring(0, 500),
+            url: n.url || n.link || null,
+            source: n.source || n.kaynak || 'RSS',
+            cat: s.kategori || n.cat || 'genel',
+            skor: s.skor || 5,
+            tweet: s.tweet || '',
+            status: 'pending'
+          });
+          added++;
+        } catch(e) { /* duplicate veya hata, geç */ }
+      }
+    } catch(e) {
+      // Chunk başarısız — ham kaydet
+      for (const item of chunk) {
+        const n = item.json || item;
+        if (!n.title) continue;
+        const exists = news.some(ex => ex.title === n.title);
+        if (exists) continue;
+        try {
+          await sbInsert('haberler', {
+            title: (n.title || '').substring(0, 500),
+            url: n.url || null,
+            source: n.source || 'RSS',
+            cat: n.cat || 'genel',
+            skor: 5,
+            tweet: `📰 ${(n.title || '').substring(0, 220)}`,
+            status: 'pending'
+          });
+          added++;
+        } catch(e2) {}
+      }
+    }
+
+    processed += chunk.length;
+    progressFill.style.width = Math.round((processed / rawNews.length) * 100) + '%';
+  }
+
+  progressBar.classList.remove('active');
+  showToast(`✓ ${added} yeni haber eklendi`, 'success');
+}
+
+// ── ACTIONS ────────────────────────────────────────────
+async function publishNews(id) {
+  try {
+    await sbUpdate('haberler', id, { status: 'published' });
+    const item = news.find(n => n.id === id);
+    if (item) item.status = 'published';
+    renderNews(); updateStats();
+    showToast('✓ Yayınlandı!', 'success');
+  } catch(e) { showToast('Hata: ' + e.message, 'error'); }
+}
+
+async function rejectNews(id) {
+  try {
+    await sbUpdate('haberler', id, { status: 'rejected' });
+    const item = news.find(n => n.id === id);
+    if (item) item.status = 'rejected';
+    renderNews(); updateStats();
+  } catch(e) { showToast('Hata: ' + e.message, 'error'); }
+}
+
+async function restoreNews(id) {
+  try {
+    await sbUpdate('haberler', id, { status: 'pending' });
+    const item = news.find(n => n.id === id);
+    if (item) item.status = 'pending';
+    renderNews(); updateStats();
+  } catch(e) { showToast('Hata: ' + e.message, 'error'); }
+}
+
+function openEdit(id) {
+  editingId = id;
+  const item = news.find(n => n.id === id);
+  if (!item) return;
+  document.getElementById('editTextarea').value = item.tweet || '';
+  updateCharCount();
+  document.getElementById('editModal').classList.add('open');
+}
+
+function closeModal() {
+  editingId = null;
+  document.getElementById('editModal').classList.remove('open');
+}
+
+async function saveEdit() {
+  if (!editingId) return;
+  const tweet = document.getElementById('editTextarea').value;
+  try {
+    await sbUpdate('haberler', editingId, { tweet, status: 'published' });
+    const item = news.find(n => n.id === editingId);
+    if (item) { item.tweet = tweet; item.status = 'published'; }
+    closeModal(); renderNews(); updateStats();
+    showToast('✓ Düzenlendi ve yayınlandı!', 'success');
+  } catch(e) { showToast('Hata: ' + e.message, 'error'); }
+}
+
+function updateCharCount() {
+  const len = document.getElementById('editTextarea').value.length;
+  const el = document.getElementById('charCount');
+  el.textContent = len;
+  el.style.color = len > 260 ? 'var(--red)' : len > 240 ? 'var(--orange)' : 'var(--muted)';
+}
+
+// ── RENDER ─────────────────────────────────────────────
+function renderNews() {
+  const feed = document.getElementById('newsFeed');
+  let filtered = news.filter(n => {
+    if (currentStatusFilter && n.status !== currentStatusFilter) return false;
+    if (currentFilter !== 'all' && n.cat !== currentFilter) return false;
+    return true;
+  });
+
+  if (currentSort === 'score') filtered.sort((a, b) => b.skor - a.skor);
+  else filtered.sort((a, b) => new Date(b.fetchedAt) - new Date(a.fetchedAt));
+
+  if (filtered.length === 0) {
+    feed.innerHTML = `<div class="empty-state"><div class="big">📡</div><p>Henüz haber yok.<br>Ayarları gir ve <strong>Haberleri Çek</strong> butonuna bas.</p></div>`;
+    updateCounts(); return;
+  }
+
+  feed.innerHTML = filtered.map((n, idx) => {
+    const sc = n.skor || 5;
+    const scoreColor = sc >= 8 ? '#57ff9a' : sc >= 6 ? '#e8ff57' : '#ffaa57';
+    const circ = 2 * Math.PI * 16;
+    const dash = circ - (sc / 10) * circ;
+    const charCount = (n.tweet || '').length;
+    return `
+    <div class="news-card ${n.status}" id="card-${n.id}" style="animation-delay:${Math.min(idx,20) * 0.03}s">
+      <div class="card-top">
+        <div style="flex:1">
+          <div class="card-meta">
+            <span class="cat-badge cat-${n.cat}">${catLabel(n.cat)}</span>
+            <span class="source-tag">${n.source || ''}</span>
+            <span class="time-tag">${timeAgo(n.fetchedAt)}</span>
+            ${n.status === 'published' ? '<span style="font-size:0.7rem;color:var(--green);font-family:\'DM Mono\',monospace">✓ Yayınlandı</span>' : ''}
+            ${n.status === 'rejected' ? '<span style="font-size:0.7rem;color:var(--red);font-family:\'DM Mono\',monospace">✕ Reddedildi</span>' : ''}
+          </div>
+          <div class="card-title">${n.title}</div>
+        </div>
+        <div class="score-ring">
+          <svg width="44" height="44" viewBox="0 0 44 44">
+            <circle cx="22" cy="22" r="16" fill="none" stroke="rgba(255,255,255,0.07)" stroke-width="3"/>
+            <circle cx="22" cy="22" r="16" fill="none" stroke="${scoreColor}" stroke-width="3"
+              stroke-dasharray="${circ.toFixed(1)}" stroke-dashoffset="${dash.toFixed(1)}" stroke-linecap="round"/>
+          </svg>
+          <span class="score-num" style="color:${scoreColor}">${sc}</span>
+        </div>
+      </div>
+      ${n.tweet ? `<div class="tweet-preview"><span class="tweet-label">Tweet Taslağı</span>${n.tweet}<div class="tweet-char">${charCount}/280</div></div>` : ''}
+      <div class="card-actions">
+        ${n.status === 'pending' ? `
+          <button class="action-btn btn-publish" onclick="publishNews('${n.id}')">✓ Yayınla</button>
+          <button class="action-btn btn-edit-action" onclick="openEdit('${n.id}')">✎ Düzenle</button>
+          <button class="action-btn btn-reject-action" onclick="rejectNews('${n.id}')">✕ Reddet</button>
+        ` : n.status === 'published' ? `
+          <button class="action-btn btn-edit-action" onclick="openEdit('${n.id}')">✎ Düzenle</button>
+          <button class="action-btn btn-reject-action" onclick="rejectNews('${n.id}')">Geri Al</button>
+        ` : `
+          <button class="action-btn btn-edit-action" onclick="restoreNews('${n.id}')">↩ Geri Al</button>
+        `}
+        ${n.url && n.url !== '#' ? `<a class="source-link" href="${n.url}" target="_blank">Kaynağa git →</a>` : ''}
+      </div>
+    </div>`;
+  }).join('');
+  updateCounts();
+}
+
+// ── FILTER & SORT ──────────────────────────────────────
+function filterCat(cat, btn) {
+  currentFilter = cat; currentStatusFilter = null;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active'); renderNews();
+}
+function filterStatus(status, btn) {
+  currentStatusFilter = status; currentFilter = 'all';
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active'); renderNews();
+}
+function sortBy(type, btn) {
+  currentSort = type;
+  document.querySelectorAll('.sort-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active'); renderNews();
+}
+
+// ── STATS ──────────────────────────────────────────────
+function updateStats() {
+  document.getElementById('statPending').textContent = news.filter(n => n.status === 'pending').length;
+  document.getElementById('statPublished').textContent = news.filter(n => n.status === 'published').length;
+  document.getElementById('statTotal').textContent = news.length;
+}
+function updateCounts() {
+  ['all','turkiye','spor','teknoloji','global','ekonomi','bilim'].forEach(cat => {
+    const el = document.getElementById('cnt-' + cat);
+    if (el) el.textContent = cat === 'all' ? news.length : news.filter(n => n.cat === cat).length;
+  });
+  document.getElementById('cnt-pending').textContent = news.filter(n => n.status === 'pending').length;
+  document.getElementById('cnt-published').textContent = news.filter(n => n.status === 'published').length;
+  document.getElementById('cnt-rejected').textContent = news.filter(n => n.status === 'rejected').length;
+}
+
+// ── HELPERS ────────────────────────────────────────────
+function catLabel(cat) {
+  return { spor:'Spor', teknoloji:'Teknoloji', turkiye:'Türkiye', global:'Global', ekonomi:'Ekonomi', bilim:'Bilim', genel:'Genel' }[cat] || cat;
+}
+function timeAgo(iso) {
+  if (!iso) return 'az önce';
+  const mins = Math.floor((Date.now() - new Date(iso)) / 60000);
+  if (mins < 1) return 'az önce';
+  if (mins < 60) return `${mins} dk önce`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs} sa önce`;
+  return `${Math.floor(hrs / 24)} gün önce`;
+}
+function setLoading(on) {
+  document.getElementById('fetchBtn').disabled = on;
+  document.getElementById('fetchText').textContent = on ? 'Çekiliyor...' : 'Haberleri Çek';
+  document.getElementById('fetchIcon').textContent = on ? '⏳' : '⚡';
+}
+function showToast(msg, type = '') {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.className = 'toast show ' + type;
+  setTimeout(() => { t.className = 'toast'; }, 3500);
+}
+function getDemoNews() {
+  return [
+    { title: 'OpenAI yeni modelini duyurdu', cat: 'teknoloji', source: 'TechCrunch', url: '#' },
+    { title: 'Galatasaray Şampiyonlar Ligi\'nde', cat: 'spor', source: 'Fanatik', url: '#' },
+    { title: 'Türkiye ekonomisinde yeni gelişme', cat: 'turkiye', source: 'AA', url: '#' },
+  ];
+}
+document.getElementById('editModal').addEventListener('click', function(e) {
+  if (e.target === this) closeModal();
+});
+</script>
+</body>
+</html>
