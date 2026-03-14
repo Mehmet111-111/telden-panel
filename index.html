@@ -355,8 +355,25 @@ async function scoreAndSave(rawNews, apiKey) {
 
     const prompt = `Haberleri değerlendir. Sadece JSON array döndür, başka hiçbir şey yazma:
 [{"id":1,"skor":8,"kategori":"turkiye","tweet":"emoji + net bilgi max 250 karakter"}]
-Puanlama: 9-10 kırılma haberi, 7-8 önemli, 5-6 ilgi çekici, 1-4 düşük.
-Tweet Türkçe, emoji ile başlasın, clickbait olmasın.
+
+Puanlama kuralları:
+- 9-10: Kırılma niteliğinde haber (büyük felaket, savaş ilanı, tarihi karar)
+- 7-8: Önemli gelişme (Türkiye gündemi, Süper Lig haberleri, büyük teknoloji duyurusu)
+- 5-6: İlgi çekici haber
+- 1-4: Düşük öncelik, rutin haber
+
+Özel kurallar:
+- Türk kulüpleri (Galatasaray, Fenerbahçe, Beşiktaş, Trabzonspor) haberleri → skora +1 ekle
+- Süper Lig, Türkiye Kupası, Şampiyonlar Ligi haberleri → skora +1 ekle
+- Global haberler → maksimum skor 7 (gerçek kırılma değilse)
+- Magazin, dedikodu, reklam içerikli → maksimum skor 3
+
+Tweet kuralları:
+- Türkçe yaz
+- Emoji ile başlasın (🚨 önemli, ⚽ spor, 💻 teknoloji, 📊 ekonomi, 🔬 bilim, 🌍 global)
+- Net bilgi ver, clickbait olmasın
+- Maksimum 250 karakter
+
 Kategoriler: turkiye, spor, teknoloji, global, ekonomi, bilim
 Haberler:\n${haberListesi}`;
 
